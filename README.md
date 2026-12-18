@@ -1,0 +1,2 @@
+# JurnalTrade
+Trading Journal Software
