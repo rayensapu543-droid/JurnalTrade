@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b1020">
+<title>JurnalTrade</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1020;color:#e8edf7;font-family:Arial,sans-serif}
+header{padding:22px;background:#111a2e;border-bottom:1px solid #25314a}
+header h1{margin:0;color:#64a5ff;font-size:25px}
+header p{color:#8997ad;font-size:12px}
+main{max-width:1100px;margin:auto;padding:18px}
+h2{font-size:19px;margin:22px 0 14px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.card{background:#141f35;border:1px solid #263652;border-radius:12px;padding:16px}
+.card small{color:#91a1bb}
+.value{font-size:22px;font-weight:bold;margin-top:12px}
+.green{color:#36d69a}
+.red{color:#ff687d}
+.blue{color:#64a5ff}
+form{background:#141f35;border:1px solid #263652;border-radius:12px;padding:16px}
+label{display:block;color:#aab7ca;font-size:12px;margin:13px 0 6px}
+input,select,textarea{width:100%;padding:12px;background:#0b1426;color:white;border:1px solid #34445f;border-radius:7px;font-size:14px}
+button{background:#347ff0;color:white;border:0;padding:13px 17px;border-radius:8px;font-weight:bold;cursor:pointer}
+form button{width:100%;margin-top:18px}
+table{width:100%;border-collapse:collapse;font-size:12px;min-width:550px}
+th,td{text-align:left;padding:13px 10px;border-bottom:1px solid #293650}
+th{color:#91a1bb}
+.table-wrap{overflow-x:auto;background:#141f35;border-radius:12px;padding:10px}
+.delete{background:#7c293c;padding:7px 10px}
+.empty{text-align:center;color:#91a1bb;padding:25px}
+footer{text-align:center;color:#64738c;padding:30px;font-size:11px}
+@media(min-width:700px){.stats{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header>
+<h1>JurnalTrade.</h1>
+<p>TRADING PERFORMANCE & JOURNAL</p>
+</header>
+<main>
+<h2>Dashboard</h2>
+<div class="stats">
+<div class="card"><small>Total Trades</small><div class="value blue" id="total">0</div></div>
+<div class="card"><small>Win Rate</small><div class="value blue" id="winrate">0%</div></div>
+<div class="card"><small>Total Profit</small><div class="value green" id="profit">0</div></div>
+<div class="card"><small>Net P/L</small><div class="value" id="net">0</div></div>
+</div>
+
+<h2>Tambah Transaksi</h2>
+<form id="tradeForm">
+<label>Tanggal</label>
+<input type="date" id="date" required>
+
+<label>Pair / Asset</label>
+<select id="symbol">
+<option>XAUUSD</option>
+<option>BTCUSD</option>
+<option>EURUSD</option>
+<option>GBPUSD</option>
+<option>USOIL</option>
+<option>Other</option>
+</select>
+
+<label>Direction</label>
+<select id="direction">
+<option>BUY</option>
+<option>SELL</option>
+</select>
+
+<label>Hasil Transaksi</label>
+<select id="result">
+<option>WIN</option>
+<option>LOSS</option>
+<option>BREAKEVEN</option>
+</select>
+
+<label>Profit / Loss (USD)</label>
+<input type="number" id="pnl" step="0.01" placeholder="Contoh: 25 atau -15" required>
+
+<label>Entry Price</label>
+<input type="number" id="entry" step="any" placeholder="Harga entry">
+
+<label>Stop Loss</label>
+<input type="number" id="sl" step="any" placeholder="Harga SL">
+
+<label>Take Profit</label>
+<input type="number" id="tp" step="any" placeholder="Harga TP">
+
+<label>Trading Notes</label>
+<textarea id="notes" rows="3" placeholder="Alasan entry, analisa, psikologi..."></textarea>
+
+<button type="submit">+ Simpan Transaksi</button>
+</form>
+
+<h2>Riwayat Trading</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Date</th><th>Asset</th><th>Direction</th><th>Result</th><th>P/L</th><th>Action</th>
+</tr>
+</thead>
+<tbody id="history"></tbody>
+</table>
+<div id="empty" class="empty">Belum ada transaksi.</div>
+</div>
+
+<h2>Monthly Performance</h2>
+<div class="card">
+<small>Bulan berjalan</small>
+<div class="value blue" id="monthly">0 USD</div>
+<p id="monthlyTrades" style="color:#91a1bb;font-size:12px">0 transaksi bulan ini</p>
+</div>
+
+<button onclick="exportCSV()" style="margin-top:18px">Export CSV</button>
+</main>
+<footer>JurnalTrade ©️ 2026 | Trade with discipline.</footer>
+
+<script>
+const KEY="jurnaltrade_data";
+let trades=JSON.parse(localStorage.getItem(KEY)||"[]");
+
+document.getElementById("date").value=
+new Date().toISOString().slice(0,10);
+
+function money(n){
+return "$"+Number(n).toFixed(2);
+}
+
+function save(){
+localStorage.setItem(KEY,JSON.stringify(trades));
+render();
+}
+
+function render(){
+let total=trades.length;
+let wins=trades.filter(t=>t.result==="WIN").length;
+let net=trades.reduce((s,t)=>s+t.pnl,0);
+let profit=trades.filter(t=>t.pnl>0).reduce((s,t)=>s+t.pnl,0);
+let rate=total?wins/total*100:0;
+
+document.getElementById("total").textContent=total;
+document.getElementById("winrate").textContent=rate.toFixed(1)+"%";
+document.getElementById("profit").textContent=money(profit);
+document.getElementById("net").textContent=money(net);
+document.getElementById("net").className="value "+(net>=0?"green":"red");
+
+let month=new Date().toISOString().slice(0,7);
+let monthly=trades.filter(t=>t.date.startsWith(month));
+let monthNet=monthly.reduce((s,t)=>s+t.pnl,0);
+
+document.getElementById("monthly").textContent=money(monthNet);
+document.getElementById("monthlyTrades").textContent=monthly.length+" transaksi bulan ini";
+
+let history=document.getElementById("history");
+history.innerHTML="";
+document.getElementById("empty").style.display=total?"none":"block";
+
+[...trades].reverse().forEach(t=>{
+let tr=document.createElement("tr");
+let values=[t.date,t.symbol,t.direction,t.result,money(t.pnl)];
+values.forEach((v,i)=>{
+let td=document.createElement("td");
+td.textContent=v;
+if(i===4)td.style.color=t.pnl>=0?"#36d69a":"#ff687d";
+tr.appendChild(td);
+});
+let action=document.createElement("td");
+let btn=document.createElement("button");
+btn.textContent="Delete";
+btn.className="delete";
+btn.onclick=()=>removeTrade(t.id);
+action.appendChild(btn);
+tr.appendChild(action);
+history.appendChild(tr);
+});
+}
+
+document.getElementById("tradeForm").onsubmit=function(e){
+e.preventDefault();
+let pnl=Number(document.getElementById("pnl").value);
+let result=document.getElementById("result").value;
+
+if((result==="WIN"&&pnl<=0)||(result==="LOSS"&&pnl>=0)){
+alert("Periksa hasil dan nilai Profit/Loss. WIN harus positif, LOSS harus negatif.");
+return;
+}
+
+trades.push({
+id:Date.now(),
+date:document.getElementById("date").value,
+symbol:document.getElementById("symbol").value,
+direction:document.getElementById("direction").value,
+result:result,
+pnl:pnl,
+entry:document.getElementById("entry").value,
+sl:document.getElementById("sl").value,
+tp:document.getElementById("tp").value,
+notes:document.getElementById("notes").value
+});
+save();
+this.reset();
+document.getElementById("date").value=new Date().toISOString().slice(0,10);
+alert("Transaksi berhasil disimpan!");
+};
+
+function removeTrade(id){
+if(confirm("Hapus transaksi ini?")){
+trades=trades.filter(t=>t.id!==id);
+save();
+}
+}
+
+function exportCSV(){
+let rows=[["Date","Asset","Direction","Result","PnL","Entry","SL","TP","Notes"]];
+trades.forEach(t=>rows.push([
+t.date,t.symbol,t.direction,t.result,t.pnl,
+t.entry,t.sl,t.tp,t.notes
+]));
+let csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n");
+let blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+let a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download="JurnalTrade.csv";
+a.click();
+URL.revokeObjectURL(a.href);
+}
+
+render();
+</script>
+</body>
+</html>
